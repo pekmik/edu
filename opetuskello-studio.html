@@ -1,0 +1,723 @@
+<!DOCTYPE html>
+<html lang="fi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Opetuskello Studio</title>
+    <style>
+        /* PERUSASETUKSET JA KOKO RUUDUN LUKITUS */
+        *, *::before, *::after { box-sizing: border-box; }
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            margin: 0;
+            padding: 0;
+            background-color: #f8fafc;
+            color: #0f172a;
+            height: 100vh; /* Lukitaan korkeus */
+            overflow: hidden; /* Estetään koko sivun rullaus */
+            display: flex;
+        }
+
+        /* LAYOUT */
+        .left-sidebar {
+            width: 240px;
+            background-color: #ffffff;
+            border-right: 1px solid #e2e8f0;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+            overflow-y: auto;
+            flex-shrink: 0;
+        }
+        .main-canvas {
+            flex-grow: 1;
+            background-color: #ffffff; /* Täydellinen valkoinen kuvakaappauksiin */
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+            overflow: hidden;
+        }
+        .right-sidebar {
+            width: 440px; /* Levennetty työkalupalkki */
+            background-color: #ffffff;
+            border-left: 1px solid #e2e8f0;
+            padding: 20px;
+            overflow-y: auto;
+            flex-shrink: 0;
+        }
+
+        /* SCROLLBARIN TYYLITTELY (Siisti ja moderni) */
+        ::-webkit-scrollbar { width: 8px; }
+        ::-webkit-scrollbar-track { background: #f1f5f9; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+
+        /* KUVAKAAPPAUSALUE (Kortti) */
+        #screenshot-zone {
+            background-color: #ffffff;
+            padding: 30px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 30px;
+            box-sizing: border-box;
+            transition: all 0.15s ease;
+        }
+        #analog-clock-container { display: flex; align-items: center; justify-content: center; }
+        .digital-box {
+            font-weight: 700;
+            padding: 10px 20px;
+            border-radius: 8px;
+            white-space: nowrap;
+            text-align: center;
+            box-sizing: border-box;
+        }
+
+        /* VASEN PALKKI: AJAN OHJAUS */
+        .section-title {
+            font-size: 14px;
+            font-weight: 800;
+            color: #475569;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            margin-bottom: 10px;
+        }
+        .time-inputs { display: flex; gap: 10px; margin-bottom: 10px; }
+        .time-col { display: flex; flex-direction: column; flex: 1; }
+        .time-col label { font-size: 11px; font-weight: bold; color: #64748b; margin-bottom: 4px; text-align: center; }
+        .time-col input {
+            font-size: 26px; font-weight: bold; text-align: center;
+            padding: 8px 0; border: 2px solid #cbd5e1; border-radius: 8px; width: 100%; outline: none;
+        }
+        .time-col input:focus { border-color: #3b82f6; }
+        .btn-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+        .step-btn {
+            padding: 10px; font-size: 13px; font-weight: bold; border: 1px solid #cbd5e1;
+            background-color: #f8fafc; color: #1e293b; border-radius: 6px; cursor: pointer;
+        }
+        .step-btn:hover { background-color: #e2e8f0; }
+
+        /* OIKEA PALKKI: KATEGORIAT (Haitarit) */
+        details {
+            background-color: #f8fafc;
+            border: 1px solid #e2e8f0;
+            border-radius: 8px;
+            margin-bottom: 10px;
+            overflow: hidden;
+        }
+        summary {
+            font-weight: 700; font-size: 14px; padding: 12px 15px; cursor: pointer;
+            background-color: #f1f5f9; outline: none; display: flex; align-items: center;
+        }
+        summary:hover { background-color: #e2e8f0; }
+        .details-content { padding: 15px; display: flex; flex-direction: column; gap: 12px; }
+
+        /* KONTROLLIT */
+        .control-group { display: flex; flex-direction: column; gap: 6px; }
+        .control-group label { font-size: 12px; font-weight: 600; color: #334155; }
+        .row { display: flex; align-items: center; gap: 10px; }
+        
+        /* Värivalitsimet vasemmalla puolella */
+        input[type="color"] {
+            border: 1px solid #cbd5e1; border-radius: 4px;
+            width: 36px; height: 36px; padding: 2px; background: #fff; cursor: pointer; flex-shrink: 0;
+        }
+        input[type="range"] { flex-grow: 1; cursor: pointer; }
+        .val-badge {
+            background: #e2e8f0; padding: 2px 6px; border-radius: 4px;
+            font-size: 11px; font-family: monospace; min-width: 35px; text-align: center; font-weight: bold;
+        }
+        select, input[type="text"] {
+            width: 100%; padding: 8px; border-radius: 6px; border: 1px solid #cbd5e1; font-size: 13px; outline: none;
+        }
+        .checkbox-label { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; cursor: pointer; }
+
+        /* MODAALI: TUNTIKOHTAINEN MATRIISI */
+        .modal-overlay {
+            position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(15, 23, 42, 0.6);
+            display: none; align-items: center; justify-content: center; z-index: 1000;
+        }
+        .modal-content {
+            background: #fff; width: 600px; max-height: 90vh; border-radius: 12px;
+            display: flex; flex-direction: column; box-shadow: 0 20px 25px -5px rgba(0,0,0,0.1);
+        }
+        .modal-header {
+            padding: 15px 20px; border-bottom: 1px solid #e2e8f0; display: flex; justify-content: space-between; align-items: center;
+        }
+        .modal-header h2 { margin: 0; font-size: 18px; color: #0f172a; }
+        .close-btn { background: none; border: none; font-size: 24px; cursor: pointer; line-height: 1; }
+        .modal-body { padding: 20px; overflow-y: auto; }
+        
+        table.matrix-table { width: 100%; border-collapse: collapse; text-align: center; }
+        table.matrix-table th { background: #f1f5f9; padding: 10px; font-size: 13px; position: sticky; top: 0; z-index: 10; border-bottom: 2px solid #cbd5e1; }
+        table.matrix-table td { padding: 6px; border-bottom: 1px solid #e2e8f0; }
+        .copy-all-btn { padding: 4px 8px; font-size: 11px; margin-top: 5px; cursor: pointer; background: #e2e8f0; border: 1px solid #cbd5e1; border-radius: 4px;}
+        .copy-all-btn:hover { background: #cbd5e1; }
+        
+        .big-btn {
+            background: #2563eb; color: white; padding: 10px; border: none; border-radius: 6px;
+            font-weight: bold; cursor: pointer; width: 100%; margin-top: 10px;
+        }
+        .big-btn:hover { background: #1d4ed8; }
+
+    </style>
+</head>
+<body>
+
+    <div class="left-sidebar">
+        <div class="section-title" style="color: #2563eb;">Aseta Aika</div>
+        
+        <div class="time-inputs">
+            <div class="time-col">
+                <label>TUNNIT</label>
+                <input type="number" id="inp-h" min="0" max="23" value="8">
+            </div>
+            <div class="time-col">
+                <label>MINUUTIT</label>
+                <input type="number" id="inp-m" min="0" max="59" value="0">
+            </div>
+        </div>
+
+        <div class="btn-grid">
+            <button class="step-btn" onclick="addTime(60)">+1 Tunti</button>
+            <button class="step-btn" onclick="addTime(-60)">-1 Tunti</button>
+            <button class="step-btn" onclick="addTime(10)">+10 Min</button>
+            <button class="step-btn" onclick="addTime(-10)">-10 Min</button>
+            <button class="step-btn" onclick="addTime(5)">+5 Min</button>
+            <button class="step-btn" onclick="addTime(-5)">-5 Min</button>
+        </div>
+    </div>
+
+    <div class="main-canvas" id="canvas-area">
+        <div id="screenshot-zone">
+            <div id="analog-clock-container"></div>
+            <div id="digital-display" class="digital-box">08:00</div>
+        </div>
+    </div>
+
+    <div class="right-sidebar">
+        <div class="section-title">Työkalut & Asetukset</div>
+
+        <details open>
+            <summary>🎨 Teemat & Värityslogiikka</summary>
+            <div class="details-content">
+                <div class="control-group">
+                    <label>Väritystila</label>
+                    <select id="cfg-color-mode">
+                        <option value="single">Yhtenäinen (Sama kaikille tunneille)</option>
+                        <option value="auto">Automaattinen (Aamupäivä sininen, iltapäivä vihreä)</option>
+                        <option value="matrix">Tuntikohtainen matriisi (Mukautettu taulukko)</option>
+                    </select>
+                </div>
+                
+                <button id="btn-open-matrix" class="big-btn" style="display:none;">Muokkaa tuntikohtaista taulukkoa</button>
+                
+                <div class="control-group" style="margin-top: 5px; padding-top: 10px; border-top: 1px solid #e2e8f0;">
+                    <label class="checkbox-label">
+                        <input type="checkbox" id="cfg-sync-borders">
+                        Synkronoi kortin kehys kellotaulun kehyksen väriin
+                    </label>
+                    <small style="color: #64748b; font-size: 11px; margin-left: 25px;">
+                        Pakottaa kortin ulkoreunan aina samanväriseksi kuin kellotaulu.
+                    </small>
+                </div>
+            </div>
+        </details>
+
+        <details>
+            <summary>📐 Koot & Asettelu</summary>
+            <div class="details-content">
+                <div class="control-group">
+                    <label>Digikellon sijainti</label>
+                    <select id="cfg-position">
+                        <option value="below">Alapuolella</option>
+                        <option value="above">Yläpuolella</option>
+                        <option value="right">Oikealla puolella</option>
+                        <option value="left">Vasemmalla puolella</option>
+                    </select>
+                </div>
+                <div class="control-group">
+                    <label>Kuvakortin leveys (px)</label>
+                    <div class="row">
+                        <input type="range" id="cfg-card-w" min="200" max="1000" value="500">
+                        <span class="val-badge" id="val-card-w">500</span>
+                    </div>
+                </div>
+                <div class="control-group">
+                    <label>Kellotaulun halkaisija (px)</label>
+                    <div class="row">
+                        <input type="range" id="cfg-clock-s" min="100" max="800" value="300">
+                        <span class="val-badge" id="val-clock-s">300</span>
+                    </div>
+                </div>
+            </div>
+        </details>
+
+        <details>
+            <summary>🖼️ Kortti ja Kellon Kehys</summary>
+            <div class="details-content">
+                <div class="control-group">
+                    <label>Kortin taustaväri</label>
+                    <div class="row">
+                        <input type="color" id="cfg-card-bg" value="#ffffff">
+                    </div>
+                </div>
+                <div class="control-group">
+                    <label>Kellotaulun taustaväri</label>
+                    <div class="row">
+                        <input type="color" id="cfg-clock-bg" value="#ffffff">
+                    </div>
+                </div>
+                
+                <div class="control-group" id="group-single-frame-color">
+                    <label>Kellotaulun kehyksen väri (Yhtenäinen tila)</label>
+                    <div class="row">
+                        <input type="color" id="cfg-frame-color" value="#1E90FF">
+                    </div>
+                </div>
+
+                <div class="control-group">
+                    <label>Kellotaulun kehyksen paksuus</label>
+                    <div class="row">
+                        <input type="range" id="cfg-frame-w" min="1" max="30" value="7" step="0.5">
+                        <span class="val-badge" id="val-frame-w">7</span>
+                    </div>
+                </div>
+
+                <div class="control-group" style="margin-top: 10px; padding-top: 10px; border-top: 1px solid #e2e8f0;">
+                    <label>Kortin reunaviivan tyyli</label>
+                    <select id="cfg-card-border-style">
+                        <option value="none">Ei reunaviivaa</option>
+                        <option value="solid">Yhtenäinen viiva</option>
+                        <option value="dashed">Katkoviiva (Leikattava)</option>
+                        <option value="dotted">Pisteviiva</option>
+                    </select>
+                </div>
+                <div class="control-group" id="group-card-border-color">
+                    <label>Kortin reunaviivan väri</label>
+                    <div class="row">
+                        <input type="color" id="cfg-card-border-c" value="#cbd5e1">
+                    </div>
+                </div>
+                <div class="control-group">
+                    <label>Kortin reunaviivan paksuus</label>
+                    <div class="row">
+                        <input type="range" id="cfg-card-border-w" min="0" max="20" value="0">
+                        <span class="val-badge" id="val-card-border-w">0</span>
+                    </div>
+                </div>
+                <div class="control-group">
+                    <label>Kortin kulmien pyöristys</label>
+                    <div class="row">
+                        <input type="range" id="cfg-card-radius" min="0" max="100" value="16">
+                        <span class="val-badge" id="val-card-radius">16</span>
+                    </div>
+                </div>
+            </div>
+        </details>
+
+        <details>
+            <summary>⏱️ Viisarit</summary>
+            <div class="details-content">
+                <div class="control-group">
+                    <label>Tuntiviisari (Väri / Pituus / Paksuus)</label>
+                    <div class="row">
+                        <input type="color" id="cfg-h-color" value="#1a252f">
+                        <input type="range" id="cfg-h-len" min="10" max="40" value="26">
+                        <input type="range" id="cfg-h-thick" min="1" max="10" value="4" step="0.5">
+                    </div>
+                </div>
+                <div class="control-group">
+                    <label>Minuuttiviisari (Väri / Pituus / Paksuus)</label>
+                    <div class="row">
+                        <input type="color" id="cfg-m-color" value="#34495e">
+                        <input type="range" id="cfg-m-len" min="15" max="48" value="37">
+                        <input type="range" id="cfg-m-thick" min="0.5" max="8" value="2.2" step="0.1">
+                    </div>
+                </div>
+            </div>
+        </details>
+
+        <details>
+            <summary>📏 Viivat ja Numerot</summary>
+            <div class="details-content">
+                <div class="control-group">
+                    <label>Tasatuntiviivat (Väri / Pituus / Paksuus)</label>
+                    <div class="row">
+                        <input type="color" id="cfg-th-color" value="#1a252f">
+                        <input type="range" id="cfg-th-len" min="2" max="15" value="8.5" step="0.5">
+                        <input type="range" id="cfg-th-thick" min="0.5" max="6" value="1.8" step="0.1">
+                    </div>
+                </div>
+                <div class="control-group">
+                    <label>Minuuttiviivat (Väri / Pituus / Paksuus)</label>
+                    <div class="row">
+                        <input type="color" id="cfg-tm-color" value="#cbd5e1">
+                        <input type="range" id="cfg-tm-len" min="1" max="10" value="4.5" step="0.5">
+                        <input type="range" id="cfg-tm-thick" min="0.2" max="4" value="0.7" step="0.1">
+                    </div>
+                </div>
+            </div>
+        </details>
+
+        <details>
+            <summary>🔤 Digikello</summary>
+            <div class="details-content">
+                <div class="control-group">
+                    <label class="checkbox-label">
+                        <input type="checkbox" id="cfg-show-digi" checked> Näytä digitaalikello
+                    </label>
+                </div>
+                
+                <div id="digi-settings">
+                    <div class="control-group" style="margin-top:8px;">
+                        <label class="checkbox-label">
+                            <input type="checkbox" id="cfg-hide-z" checked> Piilota eka nolla (08:00 &rarr; 8:00)
+                        </label>
+                    </div>
+                    <div class="control-group">
+                        <label>Aikamuoto</label>
+                        <select id="cfg-format">
+                            <option value="24h">24h (esim. 14:00)</option>
+                            <option value="12h">12h (esim. 2:00 PM)</option>
+                        </select>
+                    </div>
+                    <div class="control-group">
+                        <label>Fontti</label>
+                        <select id="cfg-font">
+                            <option value="Arial, sans-serif">Arial</option>
+                            <option value="'Verdana', sans-serif">Verdana</option>
+                            <option value="'Comic Sans MS', cursive">Comic Sans</option>
+                            <option value="'Trebuchet MS', sans-serif">Trebuchet MS</option>
+                            <option value="'Courier New', monospace">Courier (Digitaalinen)</option>
+                            <option value="'Impact', sans-serif">Impact (Paksu)</option>
+                            <option value="'Georgia', serif">Georgia</option>
+                        </select>
+                    </div>
+                    <div class="control-group">
+                        <label>Tekstin koko</label>
+                        <div class="row">
+                            <input type="range" id="cfg-digi-s" min="10" max="100" value="42">
+                            <span class="val-badge" id="val-digi-s">42</span>
+                        </div>
+                    </div>
+                    <div class="control-group">
+                        <label>Tekstin ja Taustan väri</label>
+                        <div class="row">
+                            <input type="color" id="cfg-digi-tc" value="#ffffff">
+                            <input type="color" id="cfg-digi-bgc" value="#1e293b">
+                        </div>
+                    </div>
+                    <div class="control-group">
+                        <label>Reunuksen väri ja paksuus</label>
+                        <div class="row">
+                            <input type="color" id="cfg-digi-bc" value="#cbd5e1">
+                            <input type="range" id="cfg-digi-bw" min="0" max="10" value="0">
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </details>
+    </div>
+
+    <div class="modal-overlay" id="matrix-modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2>Tuntikohtainen Värimatriisi</h2>
+                <button class="close-btn" onclick="closeMatrix()">×</button>
+            </div>
+            <div class="modal-body">
+                <p style="font-size: 13px; color: #475569; margin-top: 0;">Aseta värit jokaiselle tunnille. Nämä astuvat voimaan kun väritystila on "Tuntikohtainen matriisi".</p>
+                <table class="matrix-table">
+                    <thead>
+                        <tr>
+                            <th>Tunti</th>
+                            <th>
+                                Kellotaulun Kehys <br>
+                                <input type="color" id="master-frame-c" value="#1E90FF">
+                                <button class="copy-all-btn" onclick="copyMatrixCol('frame')">Kopioi alas</button>
+                            </th>
+                            <th id="matrix-card-col-head">
+                                Kortin Kehys <br>
+                                <input type="color" id="master-card-c" value="#cbd5e1">
+                                <button class="copy-all-btn" onclick="copyMatrixCol('card')">Kopioi alas</button>
+                            </th>
+                        </tr>
+                    </thead>
+                    <tbody id="matrix-body">
+                        </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+<script>
+    // Tilamuuttujat
+    let h = 8;
+    let m = 0;
+    
+    // Tuntikohtainen datamatriisi (24 alkiota)
+    const hourlyData = Array.from({length: 24}, (_, i) => ({
+        frame: (i >= 12 && i < 18) ? '#2ECC71' : '#1E90FF',
+        card: '#cbd5e1'
+    }));
+
+    window.onload = function() {
+        buildMatrix();
+        setupListeners();
+        update();
+    };
+
+    function addTime(mins) {
+        let t = h * 60 + m + mins;
+        if (t < 0) t += 24 * 60;
+        t = t % (24 * 60);
+        h = Math.floor(t / 60);
+        m = t % 60;
+        update();
+    }
+
+    function buildMatrix() {
+        const tbody = document.getElementById('matrix-body');
+        tbody.innerHTML = '';
+        for (let i = 0; i < 24; i++) {
+            const tr = document.createElement('tr');
+            
+            const tdHour = document.createElement('td');
+            tdHour.innerText = `${i < 10 ? '0'+i : i}:00 - ${i < 10 ? '0'+i : i}:59`;
+            
+            const tdFrame = document.createElement('td');
+            const inpFrame = document.createElement('input');
+            inpFrame.type = 'color';
+            inpFrame.value = hourlyData[i].frame;
+            inpFrame.dataset.h = i;
+            inpFrame.dataset.type = 'frame';
+            inpFrame.addEventListener('change', e => { hourlyData[i].frame = e.target.value; update(); });
+            tdFrame.appendChild(inpFrame);
+
+            const tdCard = document.createElement('td');
+            tdCard.className = 'matrix-card-cell';
+            const inpCard = document.createElement('input');
+            inpCard.type = 'color';
+            inpCard.value = hourlyData[i].card;
+            inpCard.dataset.h = i;
+            inpCard.dataset.type = 'card';
+            inpCard.addEventListener('change', e => { hourlyData[i].card = e.target.value; update(); });
+            tdCard.appendChild(inpCard);
+
+            tr.appendChild(tdHour);
+            tr.appendChild(tdFrame);
+            tr.appendChild(tdCard);
+            tbody.appendChild(tr);
+        }
+    }
+
+    function copyMatrixCol(type) {
+        const masterVal = document.getElementById(type === 'frame' ? 'master-frame-c' : 'master-card-c').value;
+        for (let i = 0; i < 24; i++) {
+            hourlyData[i][type] = masterVal;
+            const input = document.querySelector(`input[data-h="${i}"][data-type="${type}"]`);
+            if (input) input.value = masterVal;
+        }
+        update();
+    }
+
+    function toggleMatrixVisibility(syncOn) {
+        const head = document.getElementById('matrix-card-col-head');
+        const cells = document.querySelectorAll('.matrix-card-cell');
+        if (syncOn) {
+            head.style.display = 'none';
+            cells.forEach(c => c.style.display = 'none');
+        } else {
+            head.style.display = 'table-cell';
+            cells.forEach(c => c.style.display = 'table-cell');
+        }
+    }
+
+    function setupListeners() {
+        // Aika inputit
+        document.getElementById('inp-h').addEventListener('change', e => { h = Math.max(0, Math.min(23, e.target.value || 0)); update(); });
+        document.getElementById('inp-m').addEventListener('change', e => { m = Math.max(0, Math.min(59, e.target.value || 0)); update(); });
+
+        // Kaikki muut kontrollit
+        const controls = [
+            'cfg-color-mode', 'cfg-sync-borders', 'cfg-position', 'cfg-card-w', 'cfg-clock-s',
+            'cfg-card-bg', 'cfg-clock-bg', 'cfg-frame-color', 'cfg-frame-w',
+            'cfg-card-border-style', 'cfg-card-border-c', 'cfg-card-border-w', 'cfg-card-radius',
+            'cfg-h-color', 'cfg-h-len', 'cfg-h-thick', 'cfg-m-color', 'cfg-m-len', 'cfg-m-thick',
+            'cfg-th-color', 'cfg-th-len', 'cfg-th-thick', 'cfg-tm-color', 'cfg-tm-len', 'cfg-tm-thick',
+            'cfg-show-digi', 'cfg-hide-z', 'cfg-format', 'cfg-font', 'cfg-digi-s', 'cfg-digi-tc', 'cfg-digi-bgc', 'cfg-digi-bc', 'cfg-digi-bw'
+        ];
+
+        controls.forEach(id => {
+            const el = document.getElementById(id);
+            if(el) {
+                el.addEventListener('input', () => {
+                    // Päivitetään badge-tekstit
+                    ['cfg-card-w', 'cfg-clock-s', 'cfg-frame-w', 'cfg-card-border-w', 'cfg-card-radius', 'cfg-digi-s'].forEach(cid => {
+                        if(id === cid) document.getElementById(cid.replace('cfg-', 'val-')).innerText = el.value;
+                    });
+                    update();
+                });
+            }
+        });
+
+        // Modaalipainikkeet
+        document.getElementById('btn-open-matrix').addEventListener('click', () => { document.getElementById('matrix-modal').style.display = 'flex'; });
+    }
+
+    function closeMatrix() {
+        document.getElementById('matrix-modal').style.display = 'none';
+    }
+
+    function update() {
+        document.getElementById('inp-h').value = h;
+        document.getElementById('inp-m').value = m;
+
+        const mode = document.getElementById('cfg-color-mode').value;
+        const syncBorders = document.getElementById('cfg-sync-borders').checked;
+        const showDigi = document.getElementById('cfg-show-digi').checked;
+
+        // Näkyvyyksien hallinta sivuvalikossa
+        document.getElementById('btn-open-matrix').style.display = mode === 'matrix' ? 'block' : 'none';
+        document.getElementById('group-single-frame-color').style.display = mode === 'single' ? 'flex' : 'none';
+        document.getElementById('group-card-border-color').style.display = syncBorders ? 'none' : 'flex';
+        document.getElementById('digi-settings').style.display = showDigi ? 'block' : 'none';
+        
+        toggleMatrixVisibility(syncBorders);
+
+        // --- VÄRILOGIIKAN MÄÄRITYS ---
+        let finalFrameColor = '#000';
+        let finalCardBorderColor = '#000';
+
+        if (mode === 'single') {
+            finalFrameColor = document.getElementById('cfg-frame-color').value;
+            finalCardBorderColor = document.getElementById('cfg-card-border-c').value;
+        } else if (mode === 'auto') {
+            finalFrameColor = h >= 12 ? '#2ECC71' : '#1E90FF'; // Vihreä / Sininen
+            finalCardBorderColor = document.getElementById('cfg-card-border-c').value;
+        } else if (mode === 'matrix') {
+            finalFrameColor = hourlyData[h].frame;
+            finalCardBorderColor = hourlyData[h].card;
+        }
+
+        // Synkronointi-override
+        if (syncBorders) finalCardBorderColor = finalFrameColor;
+
+        // --- DOM PÄIVITYS ---
+        const zone = document.getElementById('screenshot-zone');
+        
+        // 1. Kortti asettelu
+        zone.style.width = document.getElementById('cfg-card-w').value + 'px';
+        zone.style.backgroundColor = document.getElementById('cfg-card-bg').value;
+        zone.style.borderStyle = document.getElementById('cfg-card-border-style').value;
+        zone.style.borderWidth = document.getElementById('cfg-card-border-w').value + 'px';
+        zone.style.borderColor = finalCardBorderColor;
+        zone.style.borderRadius = document.getElementById('cfg-card-radius').value + 'px';
+
+        const pos = document.getElementById('cfg-position').value;
+        zone.style.flexDirection = pos === 'below' ? 'column' : (pos === 'above' ? 'column-reverse' : (pos === 'left' ? 'row-reverse' : 'row'));
+
+        // 2. Digikello
+        const digiBox = document.getElementById('digital-display');
+        if (!showDigi) {
+            digiBox.style.display = 'none';
+        } else {
+            digiBox.style.display = 'block';
+            const hideZ = document.getElementById('cfg-hide-z').checked;
+            const fmt = document.getElementById('cfg-format').value;
+            
+            const padM = m < 10 ? '0' + m : m;
+            let displayH, ampm = "";
+
+            if (fmt === '12h') {
+                let h12 = h % 12 || 12;
+                displayH = hideZ ? String(h12) : (h12 < 10 ? '0' + h12 : h12);
+                ampm = h >= 12 ? ' PM' : ' AM';
+            } else {
+                displayH = hideZ ? String(h) : (h < 10 ? '0' + h : h);
+            }
+
+            digiBox.innerText = `${displayH}:${padM}${ampm}`;
+            digiBox.style.fontFamily = document.getElementById('cfg-font').value;
+            digiBox.style.fontSize = document.getElementById('cfg-digi-s').value + 'px';
+            digiBox.style.color = document.getElementById('cfg-digi-tc').value;
+            digiBox.style.backgroundColor = document.getElementById('cfg-digi-bgc').value;
+            digiBox.style.border = `${document.getElementById('cfg-digi-bw').value}px solid ${document.getElementById('cfg-digi-bc').value}`;
+        }
+
+        // 3. Analoginen kello
+        const clockSize = document.getElementById('cfg-clock-s').value;
+        const container = document.getElementById('analog-clock-container');
+        container.style.width = clockSize + 'px';
+        container.style.height = clockSize + 'px';
+        container.innerHTML = drawSvg(finalFrameColor);
+    }
+
+    function drawSvg(frameColor) {
+        const displayH = h % 12 || 12;
+        const aM = m * 6;
+        const aH = (displayH * 30) + (m * 0.5);
+
+        // Nouda parametrit
+        const bgC = document.getElementById('cfg-clock-bg').value;
+        const fW = parseFloat(document.getElementById('cfg-frame-w').value);
+        
+        const hC = document.getElementById('cfg-h-color').value;
+        const hL = parseFloat(document.getElementById('cfg-h-len').value);
+        const hT = parseFloat(document.getElementById('cfg-h-thick').value);
+        
+        const mC = document.getElementById('cfg-m-color').value;
+        const mL = parseFloat(document.getElementById('cfg-m-len').value);
+        const mT = parseFloat(document.getElementById('cfg-m-thick').value);
+
+        const thC = document.getElementById('cfg-th-color').value;
+        const thL = parseFloat(document.getElementById('cfg-th-len').value);
+        const thT = parseFloat(document.getElementById('cfg-th-thick').value);
+
+        const tmC = document.getElementById('cfg-tm-color').value;
+        const tmL = parseFloat(document.getElementById('cfg-tm-len').value);
+        const tmT = parseFloat(document.getElementById('cfg-tm-thick').value);
+
+        const r = 50 - (fW / 2);
+        let svg = `<svg viewBox="0 0 100 100" style="width:100%; height:100%;">
+            <circle cx="50" cy="50" r="${r}" fill="${bgC}" stroke="${frameColor}" stroke-width="${fW}" />`;
+
+        const edge = 50 - fW;
+        for (let i = 0; i < 60; i++) {
+            const rad = (i * 6 - 90) * (Math.PI / 180);
+            const isH = (i % 5 === 0);
+            const len = isH ? thL : tmL;
+            const thick = isH ? thT : tmT;
+            const col = isH ? thC : tmC;
+            
+            const x1 = 50 + (edge - len) * Math.cos(rad);
+            const y1 = 50 + (edge - len) * Math.sin(rad);
+            const x2 = 50 + edge * Math.cos(rad);
+            const y2 = 50 + edge * Math.sin(rad);
+            
+            svg += `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${col}" stroke-width="${thick}" stroke-linecap="round" />`;
+        }
+
+        const numR = edge - thL - 5.5;
+        for (let i = 1; i <= 12; i++) {
+            const rad = (i * 30 - 90) * (Math.PI / 180);
+            const x = 50 + numR * Math.cos(rad);
+            const y = 50 + numR * Math.sin(rad);
+            svg += `<text x="${x}" y="${y + 1}" font-size="8.5" font-weight="900" font-family="Arial, sans-serif" text-anchor="middle" dominant-baseline="central" fill="#1a252f">${i}</text>`;
+        }
+
+        svg += `<line x1="50" y1="50" x2="50" y2="${50 - hL}" stroke="${hC}" stroke-width="${hT}" stroke-linecap="round" transform="rotate(${aH} 50 50)" />`;
+        svg += `<line x1="50" y1="50" x2="50" y2="${50 - mL}" stroke="${mC}" stroke-width="${mT}" stroke-linecap="round" transform="rotate(${aM} 50 50)" />`;
+        
+        svg += `<circle cx="50" cy="50" r="3.2" fill="#1a252f" />`;
+        svg += `<circle cx="50" cy="50" r="1" fill="#ffffff" />`;
+        svg += `</svg>`;
+        return svg;
+    }
+</script>
+
+</body>
+</html>
